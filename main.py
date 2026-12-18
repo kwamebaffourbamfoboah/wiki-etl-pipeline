@@ -3,7 +3,7 @@ import logging
 from history import snapshot
 
 from config import load_config
-from extract import extract
+from extract import extract, ExtractError
 from transform import transform
 from validate import validate, validate_db
 from load import get_connection, create_tables, load
@@ -18,7 +18,11 @@ def main(raw_file=None):
         logger.info("Running from saved raw file: %s", raw_file)
         raw = load_raw(raw_file)            # no internet needed
     else:
-        raw = extract(config["url"])
+        try:
+            raw = extract(config["url"])
+        except ExtractError as e:
+            logger.error("Scrape failed: %s", e)
+            raise SystemExit(1)
         save_raw(raw, config["dataset_name"])
     clean = transform(raw)
 

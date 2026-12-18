@@ -9,10 +9,18 @@ HEADERS = {"User-Agent": "Mozilla/5.0"}
 logger = logging.getLogger(__name__)
 
 
+class ExtractError(ValueError):
+    """The page could not be downloaded, or the expected table is not on it."""
+
+
 def extract(url, must_have=("Revenue",)):
     """Fetch the page and return the matching table as raw text (no cleaning)."""
-    response = requests.get(url, headers=HEADERS, timeout=15)
-    response.raise_for_status()
+    try:
+        response = requests.get(url, headers=HEADERS, timeout=15)
+        response.raise_for_status()
+    except requests.RequestException as e:
+        raise ExtractError(f"Could not download {url}: {e}") from e
+
     soup = BeautifulSoup(response.text, "html.parser")
 
     for table in soup.find_all("table", class_="wikitable"):
@@ -32,4 +40,4 @@ def extract(url, must_have=("Revenue",)):
             logger.info("Extracted %d rows, skipped %d malformed rows", len(rows), skipped)
             return pd.DataFrame(rows, columns=cols)
 
-    raise ValueError(f"No table found with columns containing {must_have}")
+    raise ExtractError(f"No table found with columns containing {must_have}")
